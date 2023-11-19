@@ -65,7 +65,7 @@ Note that the `tmpets/db-sm-rsm` image is built from the `Dockerfile_db_sm_rsm` 
 
 ### Testing the Environment
 
-The steps to test the environment for each of the experiments are detailed below. These steps should finish within a few seconds.
+The steps to test the environment for each of our experiments are detailed below. These steps should finish within a few seconds.
 
 #### Test experiment 1
 
