@@ -22,7 +22,7 @@ For simplicity, our instructions below are written such that Docker needs to be 
 
 ### Hardware Requirements
 
-The benchmarks should be run on an Intel x86-based machine (we have tested on an Intel Xeon W-1270 machine with 3.40 GHz clock speed and 64 GB RAM). A single core is sufficient. 
+The benchmarks were conducted on an Intel Xeon W-1270 machine with 3.40 GHz clock speed and 64 GB RAM, on a single core. Performance metrics reported here are specific to this configuration and may vary on different hardware. We recommend replicating these benchmarks on a similar hardware configuration for comparable timings, although the relative performance advantage of our approach over others should remain consistent across different hardware configurations. 
 
 ### Software Requirements
 
@@ -30,13 +30,13 @@ The host machine should be a Linux machine with git and docker installed. On a U
 
 ### Estimated Time and Storage Consumption
 
-The expected overall time for all our experiments (experiments 1-3) is about 5 hours. Storage and download requirements are about 4.2 GB for all our docker images. The experiments produce small plaintext reports on stdout and do not require any additional disk space.
+The expected overall time for all our experiments (experiments 1-3) is about 5 hours for our specific hardware setup. Storage and download requirements are approximately 4.2 GB for all our docker images combined. The experiments produce small plaintext reports on stdout and do not require any additional disk space.
 
 ## Environment
 
 ### Accessibility
 
-Get the artifact source code from git:
+The artifact source code is hosted on GitHub and can be fetched as follows:
 
 ```bash
 git clone https://github.com/agrawalprash/traceable-mixnets.git
@@ -44,11 +44,13 @@ cd traceable-mixnets
 git checkout 8f60193
 ```
 
-We have published the following Docker images on [Docker Hub](https://hub.docker.com/): 
+The git tree contains source code for our DB-SM and DB-RSM proofs under directory `db-sm-rsm`, source code for the zkSNARK-based set membership and reverse set membership proofs under directory `zksnark-sm-rsm`, and source code for the cpSNARK-Set based set membership proof under directory `cpsnark-sm`. In addition, it contains sample reports containing our experiment outputs on our test hardware setup under directory `sample-reports` and Dockerfiles for each of our experiments at the top-level. We use these Dockerfiles to build the following Docker images and publish them on [Docker Hub](https://hub.docker.com/):
 
 - image `tmpets/db-sm-rsm` for experiment 1 (running our DB-SM and DB-RSM proofs) 
 - image `tmpets/zksnark-sm` for experiment 2 (running single-prover set membership and reverse set membership proofs using Merkle tree based zkSNARKs) 
 - image `tmpets/cpsnark-sm` for experiment 3 (running single-prover set membership proof based on Benarroch et al.'s cpSNARK-Set approach). 
+
+*Structure of Docker images:* The `tmpets/db-sm-rsm` image is built from the `Dockerfile_db_sm_rsm` file. It contains a copy of the source code directory `db-sm-rsm` at location `/app/db-sm-rsm` inside the image, which is the default working directory from which container commands are executed. Similar structure is followed for images `tmpets/zksnark-sm-rsm` and `tmpets/cpsnark-sm` too.
 
 ### Set up the environment
 
@@ -59,9 +61,6 @@ sudo docker pull tmpets/db-sm-rsm
 sudo docker pull tmpets/zksnark-sm-rsm
 sudo docker pull tmpets/cpsnark-sm
 ```
-
-Note that the `tmpets/db-sm-rsm` image is built from the `Dockerfile_db_sm_rsm` file at the top-level of the git tree. It contains a copy of the source code directory `db-sm-rsm` at location `/app/db-sm-rsm` inside the image, which is the default working directory from which container commands are executed. Similar structure is followed for images `tmpets/zksnark-sm-rsm` and `tmpets/cpsnark-sm` too.
-
 
 ### Testing the Environment
 
@@ -106,6 +105,8 @@ The per-prover time in our distributed set membership proof for $10000$ cipherte
 #### Main Result 2: Our distributed reverse set membership proof is faster than state-of-the-art collaborative zkSNARKs by ~18x
 
 The per-prover time in our distributed reverse set membership proof for $10000$ plaintexts against a set of $10000$ ciphertexts is $2400$ seconds (Figure 11 row 3; supported by experiment 1), whereas the prover time in a single-prover reverse set membership zkSNARK is $21700$ seconds (Figure 11 row 4; supported by experiment 2). This allows us to estimate the corresponding per-prover time in a collaborative zkSNARK as $2\times 21700 = 43400$ seconds similar to above, which makes our approach conservatively $43400/2400=18\times$ faster (Section 6.2 - para 3). The cpSNARK-Set approach of experiment 3 does not work for reverse set membership.
+
+*Note:* The specific times mentioned above are corresponding to our test hardware setup and sample reports, but the relative performance advantage of our approach is expected to remain consistent across different hardware configurations.
 
 ### Experiments
 
@@ -164,6 +165,7 @@ python db_sm_rsm.py 10000 4 # run in the container shell
 * We also do not implement distributed key generation during $\mathsf{Keygen}$ because this is a one-time setup step that can be executed by the mix-servers ahead of time and does not affect runtime query performance (see Section 6.1). For the same reason, we do not report preprocessing time, but this information is available under the `preprocessing` section of the output.
 * In our implementation, we run the steps executed by each mix-server sequentially one after the other. Thus, although the total runtime of our experiment incurs the per-mix-server cost 4 times, in a real deployment, most of the bulky steps like proofs of shuffle, homomorphic blinding, threshold decryption, and the DPKs of stage 2 would be executed by each mix-server in parallel and therefore per-mix-server times capture real-world latencies more accurately (see Section 6.1). The only sequential operation is re-encryption, whose time is a miniscule fraction of these other steps (see entries `mixing -> mixer X: re-encryption time`, `forward set membership -> mixer X: reencrypting encrypted BB signatures time` and `reverse set membership -> mixer X: reencrypting encrypted BBS+ signatures time`).
 * Although the verification times in our proofs are more than the very competitive verification times in zkSNARKs (see experiment 2), the verifier time is a small fraction of the total time and thus overall latencies are still largely dominated by per-prover times.
+* We used the [BN254 elliptic curve](https://hackmd.io/@jpw/bn254) in our experiments. Since recent attacks have reduced the security of this curve, a popular alternative is [BLS12-381](https://hackmd.io/@benjaminion/bls12-381), which is still believed to provide 128 bits of security. However, our chosen Charm cryptographic library does not support this curve. Nevertheless, given the extensive performance comparison between BN254 and BLS12-381 done [here](https://hackmd.io/@gnark/eccbench) and given the dominant pairing step in our proofs, we expect that the performance impact of switching to BLS12-381 would not be more than 2x our current runtime.
 
 #### Experiment 2: Running zkSNARK-based single-prover set membership and reverse set membership proofs
 
@@ -184,8 +186,8 @@ sudo docker run -it tmpets/zksnark-sm-rsm /bin/bash # run in the host shell to l
 
 *Steps to verify the claimed results:*
 
-1. Verify that the prover time printed against the `real`/`user` entry in the `PROVER` section is around 2.17 seconds, both for set membership and reverse set membership. When scaled to proofs for 10000 ciphertexts (for set membership) and 10000 plaintexts (for reverse set membership), this results in a total prover time of 21700 seconds, which match the per-prover time reported in rows 2 and 4 of Figure 11. Such direct scaling is sufficient to estimate the performance for $n$ proofs for these generic proof systems. This verification thus directly supports main results 1 and 2.
-2. Verify that the verifier time printed against the `real`/`user` entry in the `VERIFIER` section is around 0.005 seconds, both for set membership and reverse set membership. When scaled to proofs for 10000 ciphertexts/plaintexts, this results in a total verifier time of 50 seconds, which match the verifier times reported in rows 2 and 4 of Figure 11.
+1. Verify that the prover time printed against the `user` entry in the `PROVER` section is around 2.17 seconds, both for set membership and reverse set membership. When scaled to proofs for 10000 ciphertexts (for set membership) and 10000 plaintexts (for reverse set membership), this results in a total prover time of 21700 seconds, which match the per-prover time reported in rows 2 and 4 of Figure 11. Such direct scaling is sufficient to estimate the performance for $n$ proofs for these generic proof systems. This verification thus directly supports main results 1 and 2.
+2. Verify that the verifier time printed against the `user` entry in the `VERIFIER` section is around 0.005 seconds, both for set membership and reverse set membership. When scaled to proofs for 10000 ciphertexts/plaintexts, this results in a total verifier time of 50 seconds, which match the verifier times reported in rows 2 and 4 of Figure 11.
 3. Verify that the string `PASSED` is printed in the `VERIFIER` section, denoting that the proofs actually passed.
 
 *Additional notes:*
@@ -226,6 +228,7 @@ All the figures and numbers reported in Section 6 of the paper are reproducible 
 
 * Adding the benchmarks for multiple values of $n$ and $m$ and for multiple runs in each setting in Figure 11, as opposed to only for $n=10000$ and $m=4$. These benchmarks can be generated by running `python db_sm_rsm.py n m` in experiment 1 with appropriate values of $n$ and $m$.
 * Indicating the time taken in distributed key generation and ciphertext creation by the senders. For distributed key generation, we will cite the numbers reported in [3], which is an efficient MPC protocol for distributed key generation for the threshold Paillier cryptosystem we use. For sender costs, we will include the times reported under sections `input preparation` and `checking inputs` of experiment 1 output. 
+* Adding the expected performance tradeoff in switching to BLS12-381 for 128 bit security.
 
 ## References
 
